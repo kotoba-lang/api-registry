@@ -1,0 +1,136 @@
+; Pure Kotoba S-form Companion Ontology for kotoba-lang/api-registry
+; Conforms to kotoba/oac/v1 S-form (zero EDN reader tags, Data != Authority).
+; Primary executable OSDK SSOT: osdk/ontology.mts + osdk/runtime.mts
+
+(ontology kotoba.lang.apiregistrycatalog.ontology
+  (:version 1)
+  (:schema-version "kotoba/oac/v1")
+  (:status :active-companion)
+  (:verification-state :confirmed)
+  (:as-of "2026-12-16")
+  (:authority "kotoba-lang/api-registry")
+  (:iri-base "https://itonami.cloud/ns/api-registry-catalog#")
+  (:imports ["lang/ontology-as-code.kotoba" "west-manifest/docs/process-cycle/ontology/oac/governance-core.kotoba" "itonami/ontology/oac-keisan-shushu.kotoba"])
+
+  (class :api-registry-catalog/ApiActorEntry
+    (:extends [:kotoba/Resource])
+    (:implements [:gov/DomainGovernedArtifact :gov/DomainGovernedArtifact])
+    (:verification-state :confirmed)
+    (:primary-key :api-registry-catalog/entityId)
+    (:required [:api-registry-catalog/entityId :api-registry-catalog/actorName :api-registry-catalog/actorDomain :api-registry-catalog/maturityLevel :api-registry-catalog/immutableCommitSha :api-registry-catalog/fileSha256 :api-registry-catalog/openApiServersUrl])
+    (:invariant "The immutableCommitSha property must be a valid 64-character hexadecimal SHA-256 hash and must correspond to an existing commit in the refer")
+    (:meaning "Ensures that every API actor entry is anchored to a specific, unchangeable commit in its owner repository, providing auditability and reprod"))
+
+  (class :api-registry-catalog/ApiContract
+    (:extends [:kotoba/Resource])
+    (:implements [:gov/DomainGovernedArtifact :gov/DomainGovernedArtifact])
+    (:verification-state :confirmed)
+    (:primary-key :api-registry-catalog/entityId)
+    (:required [:api-registry-catalog/entityId :api-registry-catalog/contractName :api-registry-catalog/contractVersion :api-registry-catalog/specFormat :api-registry-catalog/operationCount :api-registry-catalog/schemaCount :api-registry-catalog/isBreakingChange])
+    (:invariant "No action may mark an endpoint as live or approved based solely on the presence of a declared servers URL; verification requires an independ")
+    (:meaning "Separates the registry's declared metadata from live endpoint verification, ensuring that a declared OpenAPI servers URL is treated as docum"))
+
+  (class :api-registry-catalog/VerificationState
+    (:extends [:kotoba/Resource])
+    (:implements [:gov/DomainGovernedArtifact :gov/DomainGovernedArtifact])
+    (:verification-state :confirmed)
+    (:primary-key :api-registry-catalog/entityId)
+    (:required [:api-registry-catalog/entityId :api-registry-catalog/verificationStatus :api-registry-catalog/endpointReachable :api-registry-catalog/contractValid :api-registry-catalog/ownerRepoIntegrity :api-registry-catalog/lastVerifiedAt :api-registry-catalog/verificationNotes])
+    (:invariant "An ApiActorEntry must not contain references to bot profile instances, credentials, MCP grants, runtime approvals, copied API implementation")
+    (:meaning "Maintains strict separation between the kotoba-lang API registry and other registries (kotoba-registry for installable skills/MCP definition"))
+
+  (class :api-registry-catalog/OwnerRepository
+    (:extends [:kotoba/Resource])
+    (:implements [:gov/DomainGovernedArtifact :gov/DomainGovernedArtifact])
+    (:verification-state :confirmed)
+    (:primary-key :api-registry-catalog/entityId)
+    (:required [:api-registry-catalog/entityId :api-registry-catalog/repoUrl :api-registry-catalog/repoName :api-registry-catalog/maintainerOrg :api-registry-catalog/licenseType :api-registry-catalog/commitCount :api-registry-catalog/lastSyncedAt])
+    (:invariant "An ApiActorEntry cannot be promoted to a higher maturity level unless at least one VerificationState with status 'verified' exists and its l")
+    (:meaning "Defines the ordered lifecycle of API actor maturity levels (experimental → beta → stable → deprecated) and enforces that promotions require"))
+
+  (class :api-registry-catalog/CatalogCategory
+    (:extends [:kotoba/Resource])
+    (:implements [:gov/DomainGovernedArtifact :gov/DomainGovernedArtifact])
+    (:verification-state :confirmed)
+    (:primary-key :api-registry-catalog/entityId)
+    (:required [:api-registry-catalog/entityId :api-registry-catalog/categoryName :api-registry-catalog/categorySlug :api-registry-catalog/description :api-registry-catalog/entryCount :api-registry-catalog/isActive])
+    (:invariant "A RegistryRelease must include all ApiActorEntry objects that existed at the time of release creation, and no ApiActorEntry created after th")
+    (:meaning "Guarantees that each RegistryRelease captures a consistent, point-in-time view of the entire catalog, enabling downstream consumers to pin t"))
+
+  (class :api-registry-catalog/RegistryRelease
+    (:extends [:kotoba/Resource])
+    (:implements [:gov/DomainGovernedArtifact :gov/DomainGovernedArtifact])
+    (:verification-state :confirmed)
+    (:primary-key :api-registry-catalog/entityId)
+    (:required [:api-registry-catalog/entityId :api-registry-catalog/releaseVersion :api-registry-catalog/releaseDate :api-registry-catalog/totalEntries :api-registry-catalog/verifiedEntries :api-registry-catalog/releaseNotes])
+    (:invariant "Data != Authority; requires VALIDATE_ONLY before execution.")
+    (:meaning "A versioned release of the kotoba-lang API registry, capturing the state of all catalog entries, categories, and verification states at a point in time."))
+
+  (relation :api-registry-catalog/hasApiContract
+    (:from :api-registry-catalog/ApiActorEntry)
+    (:to :api-registry-catalog/ApiContract)
+    (:foreign-key :api-registry-catalog/entityId))
+
+  (relation :api-registry-catalog/hasVerificationState
+    (:from :api-registry-catalog/ApiActorEntry)
+    (:to :api-registry-catalog/VerificationState)
+    (:foreign-key :api-registry-catalog/entityId))
+
+  (relation :api-registry-catalog/ownedByRepository
+    (:from :api-registry-catalog/ApiActorEntry)
+    (:to :api-registry-catalog/OwnerRepository)
+    (:foreign-key :api-registry-catalog/entityId))
+
+  (relation :api-registry-catalog/classifiedUnder
+    (:from :api-registry-catalog/ApiActorEntry)
+    (:to :api-registry-catalog/CatalogCategory)
+    (:foreign-key :api-registry-catalog/entityId))
+
+  (relation :api-registry-catalog/containsEntry
+    (:from :api-registry-catalog/RegistryRelease)
+    (:to :api-registry-catalog/ApiActorEntry)
+    (:foreign-key :api-registry-catalog/entityId))
+
+  (cross-relation :api-registry-catalog/apiRegistryCatalogToRepositoryAnchor
+    (:from :api-registry-catalog/ApiActorEntry)
+    (:target-ontology "west-manifest.governance-core")
+    (:to :gov/RepositoryAnchor)
+    (:foreign-key :api-registry-catalog/repositoryAnchorId))
+
+  (cross-relation :api-registry-catalog/apiRegistryCatalogToCanonicalParent
+    (:from :api-registry-catalog/ApiActorEntry)
+    (:target-ontology "itonami.oac.keisan.shushu")
+    (:to :oac/SekaiShushuDomain)
+    (:foreign-key :api-registry-catalog/canonicalTargetId))
+
+  (action :api-registry-catalog/register-api-actor
+    (:target :api-registry-catalog/ApiActorEntry)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Create a new API actor entry in the registry with initial metadata, maturity classification, and immutable commit reference from the owner repository."))
+
+  (action :api-registry-catalog/update-verification-state
+    (:target :api-registry-catalog/VerificationState)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Run or update the verification check for an API actor entry, recording endpoint reachability, contract validity, and owner-repository integrity results."))
+
+  (action :api-registry-catalog/promote-maturity-level
+    (:target :api-registry-catalog/ApiActorEntry)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Advance the maturity classification of an API actor entry (e.g., from experimental to beta or stable) based on verification history and usage signals."))
+
+  (action :api-registry-catalog/sync-owner-repository
+    (:target :api-registry-catalog/OwnerRepository)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Synchronize the registry's view of an owner repository, updating commit counts, latest commit SHA, and detecting any new releases or breaking changes."))
+
+  (action :api-registry-catalog/cut-registry-release
+    (:target :api-registry-catalog/RegistryRelease)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Create a new versioned release of the registry, snapshotting all current catalog entries, categories, and verification states into an immutable release artifact."))
+
+)
